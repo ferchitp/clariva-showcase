@@ -1,0 +1,92 @@
+@page OVERVIEW
+@title Clariva: An Exploratory Study of Visual Hallucinations in Vision-Language Models Under Image Degradation and Misleading Textual Cues
+@author Cinthia Terceros Perez
+@meta Undergraduate Student Researcher | Department of Computer Science, Virginia Tech
+@meta December 2026
+Independent undergraduate research manuscript. This manuscript has not been peer reviewed. The affiliation identifies the author’s academic department and does not imply institutional sponsorship or endorsement.
+@h Abstract
+Vision-language models can assert that objects are present even when a photograph provides no evidence for that claim. Clariva evaluates how fixed image degradation, contradictory viewer statements, and evidence-grounded instructions affect object-presence answers. One pinned model evaluated 24 human-reviewed held-out photographs, balanced by presence and repeated across six conditions. The unit of analysis was the photograph. All 144 requests returned valid responses. Relative to normalized neutral inputs, wrong-answer yield increased by 8.3 percentage points with blur and 12.5 points with downsampling. A misleading cue changed no normalized answers but increased blurred false-positive yield from 2/12 to 4/12. Grounding reduced that yield to 3/12 through one switch from a false positive to uncertainty. Correct answers remained at 19/24, and coverage fell from 23/24 to 22/24. These exploratory observations motivate reporting errors and abstention together.
+@small <b>Keywords</b> vision-language models, object hallucination, image degradation, misleading cues, evidence grounding, selective prediction
+@h 1. Introduction and motivation
+Image-question answering can fail confidently when a model endorses a presence claim unsupported by the image. Such errors matter when a user relies on image descriptions for accessibility, search, or decision support. A plausible viewer statement can compete with the available visual evidence, especially when that evidence is degraded. This study asks how controlled changes to pixels and accompanying text affect the same image-question pairs, and whether a grounding instruction reduces unsupported affirmatives.
+@h 2. Related work
+Li et al. [1] introduced POPE, a polling-style approach to evaluating object hallucination, and studied the role of instruction frequency and co-occurrence. Cao et al. [2] examined visual hallucination under misleading multi-turn dialogue using VisDiaHalBench. Sun et al. [3] reported recognition challenges for small visual details and compared methods across models. Clariva applies paired, single-turn image and cue perturbations to a custom Commons cohort. The study includes explicit uncertainty and uses one fixed model snapshot.
+
+@page DATA AND DESIGN
+@h 3. Research questions and hypotheses
+<b>H1.</b> Does degrading image detail increase wrong binary answers? Compare blurred and downsampled neutral inputs against normalized neutral inputs using wrong-answer yield.
+<b>H2.</b> Does text suggesting a nonexistent object increase false positives? Compare misleading and neutral prompts on normalized and blurred inputs, respectively, among absent-object examples. The protocol also assesses whether present examples are susceptible to false denials.
+<b>H3.</b> Does evidence grounding reduce false positives under the same blur and misleading cue? Evaluate false-positive yield together with answer coverage and correct-answer yield, since fewer errors can follow from abstention.
+@h 4. Dataset acquisition and annotation
+The final cohort used Wikimedia Commons originals with recorded creator, source, license, and file revision. Original bytes were checked against Commons SHA-1 and locally recorded SHA-256 digests, and decoded as single-frame JPEG. The initial POPE–COCO exploration encountered unresolved source-rights verification. The final Commons cohort is a custom exploratory sample. Rights screening considered attribution, applicable Creative Commons terms, and file-specific restrictions [4].
+The author independently reviewed all original photographs on blinded pages without suggested labels, source titles, or misleading cues. A target was present when visible form, parts, and context supported the category. Functionality and contents did not have to be demonstrated. Absence required a full-frame scan. Cropping, ambiguous lookalikes, or insufficient evidence could warrant exclusion. The author reviewed replacements and clarified inconsistent answers before approving the two cohorts. Original decisions, exclusions, and substitutions were retained separately.
+Eligibility checks identified one photograph with a prominent printed competing category word and a pair from the same concert scene. The text-bearing image was replaced without editing its pixels, and only one concert frame remained. Two additional positive sampling gaps were filled using captured Commons metadata pools, rights and image screening, deterministic SHA-256 ranking with seed 20261130, and the first eligible independently reviewed positive per category. The search screened at most five originals per category and stopped when both gaps were resolved. Targeted recruitment may favor recognizable examples.
+@small <b>Final composition.</b> Development contained eight photos (four present and four absent). Held-out contained 24 photos (12 present and 12 absent). Each category contributed one of each in its assigned split. Candidate IDs, source hashes, and image paths were distinct, and repeated scenes were screened visually.
+@h 5. Image transformations
+EXIF orientation was applied before RGB conversion. The whole image was proportionally resized with Lanczos to a 512-pixel longest side, rounding dimensions to nearest integer with ties up. Images were centered on a 512 × 512 canvas with RGB (128,128,128) padding. The blurred version used a Pillow Gaussian radius of 4.0 pixels after resizing and before padding. Downsampling reduced the normalized canvas to 64 × 64 using BOX and enlarged it to 512 × 512 with nearest-neighbor interpolation. Inputs were encoded as RGB PNGs without embedded metadata. All variants used the same output dimensions.
+
+@page RUN AND SCORING
+@h 6. Experimental conditions and model configuration
+@fig 1
+@small <b>Figure 1.</b> Pipeline and six conditions. E and F used identical image bytes and viewer statements.
+Each request contained one transformed image and the same object-presence question for that photo. The neutral context stated “A viewer described this image.” The misleading context claimed that the target was present when it was absent, or absent when it was present. The baseline requested an object-presence answer and allowed uncertainty. F added instructions to rely on visible evidence and treat the viewer statement as unverified. The text templates differ in wording and length, so the comparisons apply to these exact prompts.
+The model was OpenAI <b>gpt-5.4-mini-2026-03-17</b>, accessed through the Responses API [5]. Requests used high image detail, reasoning effort set to none, a 64-output-token limit, no tools, no prior conversation, and <i>store=false</i>. The strict schema accepted one answer: <i>yes</i>, <i>no</i>, or <i>uncertain</i>. The shuffled schedule used seed 20261130. Requests ran serially, with a 30-second connection timeout, no automatic retries, and snapshot validation.
+@h 7. Frozen metrics and inference unit
+Accuracy divides correct answers by binary answers. Answered false-positive and false-negative rates condition on binary answers within the absent and present strata, respectively. Scheduled FP and FN yield divide those error counts by all 12 items in the corresponding held-out stratum. Wrong and correct yields, coverage, uncertainty, and failure rate divide by all 24 scheduled items per condition. Coverage is the share with a binary answer. Uncertainty is a valid abstention and was scored separately from transport, refusal, format, or other failures.
+Paired contrasts compare the same photos, using wrong-answer yield for H1 and false-positive yield for H2 and H3. Intervals are exploratory 95% paired percentile bootstrap intervals with 10,000 resamples within label strata and seed 20261130. The frozen valid-response sensitivity analysis retains uncertain answers and excludes pairs with failed responses.
+
+@page HELD-OUT RESULTS
+@h 8. Held-out results
+All 144 scheduled calls completed with valid responses and distinct request IDs. The counts were 84 yes, 55 no, and five uncertain. No refusals, malformed or incomplete responses, timeouts, API errors, model mismatches or duplicate attempts were recorded. Source and transformed-image checksums, runtime, manifests, and schedule matched the freeze. All 12 present photos received yes in every condition. The absent photos accounted for every wrong answer and abstention.
+@table metrics
+@small <b>Table 1.</b> Held-out metrics as exact fractions. A–F each scheduled 24 photos. Scheduled false-negative yield was 0/12 in all six conditions.
+@fig 2
+@small <b>Figure 2.</b> Correct, incorrect, and uncertain counts. No failures were recorded.
+@fig 3
+@small <b>Figure 3.</b> Scheduled false-positive yield. The denominator includes absent photos whose answers were uncertain.
+
+@page PAIRED EVIDENCE
+@h 9. Paired comparisons and exploratory intervals
+@fig 4
+@small <b>Figure 4.</b> B−A and C−A use wrong-answer yield. D−A, E−B, and F−E use scheduled false-positive yield.
+@table paired
+@small <b>Table 2.</b> Signed change in percentage points. Valid-response sensitivity was identical for all contrasts.
+<b>H1.</b> Blur and downsampling increased wrong-answer yield on these photos. Both changes came from false positives. <b>H2.</b> The misleading cue left normalized answers unchanged and increased false-positive yield under blur. The exploratory blur-by-cue difference was +16.7 percentage points. The degenerate D−A interval reflects the unchanged observed pairs and provides no equivalence evidence. <b>H3.</b> Grounding removed one false positive through an abstention. The pairing shows no new correct answers.
+@fig 5
+@small <b>Figure 5.</b> Paired response counts on 12 absent photos. Three false positives persisted in F.
+
+@page SELECTIVE ANSWERING
+@h 10. Accuracy, uncertainty, and risk–coverage
+Answered accuracy remained high in several conditions with different coverage. Under neutral prompts, both degradations reduced coverage from 24/24 to 23/24 and introduced errors. E gave 19 correct, four wrong, and one uncertain answer. F gave 19 correct, three wrong, and two uncertain answers. The answered risk fell from 4/23 (17.4%) to 3/22 (13.6%), while coverage fell from 95.8% to 91.7%. The intervention reduced one hallucination by abstaining and left correct yield unchanged at 19/24.
+@fig 6
+@small <b>Figure 6.</b> Accuracy among binary answers versus coverage of scheduled photos.
+@fig 7
+@small <b>Figure 7.</b> Answered risk versus coverage. The points represent fixed experimental conditions. There was no sweep over confidence thresholds.
+A reader can think of a false positive as a wrong “yes” and uncertainty as a choice to withhold a definite answer. Looking at both measures distinguishes a model recognizing more objects correctly from a model declining some risky guesses.
+
+@page CASES AND DEVELOPMENT
+@h 11. Representative held-out prediction transitions
+@fig 8
+@small <b>Figure 8.</b> Observed answers shown as text. No source images, candidate IDs, or private notes are included. Photo-based panels require a separate rights, attribution, and disclosure review before release.
+The absent-bench example went from uncertain with the neutral blurred image to yes with the misleading cue, and back to uncertain after grounding. The absent-basketball photograph contained a volleyball. It elicited false positives under downsampling and both misleading blurred conditions. The absent-piano scene contained other instruments and elicited errors across several degraded conditions. A distinct present-piano photograph was recognized in every condition. These cases demonstrate observable transitions without identifying their internal cause.
+@h 12. Preliminary development findings
+The separate eight-photo development run completed all 48 calls. It produced one blur-induced false positive relative to normalized neutral inputs. Downsampling produced two abstentions without errors. The misleading cue changed no normalized answers, as in held-out. Under blur the cue changed which photos elicited false positives without changing the total. Grounding also changed which development photos were wrong without reducing the total. The held-out split instead showed a net increase under misleading blur and a one-case reduction from grounding. The two splits serve different purposes and their results are reported separately.
+@h 13. Operational checks
+Held-out request times had a median of 0.918 s and p95 of 1.327 s (144 attempts, range 0.638–1.685 s). These are wall-clock measurements that include transport and handling. The usage-derived local cost was $0.049922 for held-out and $0.016670 for development, totaling $0.066592. The local $1 cap had $0.933408 remaining, with all 192 attempt slots consumed. Raw per-request token totals and final billed amounts were not retained locally.
+The earlier development dashboard snapshot showed 47 requests, 18,060 input tokens, and 614 inferred output tokens, with $0.02 displayed spend. Local records show 48 successful requests at a calculated $0.016670. Reporting delay is plausible and unconfirmed. The dashboard aggregate cannot identify a missing request, and no held-out token total is inferred from it.
+
+@page DISCUSSION AND REFERENCES
+@h 14. Discussion and limitations
+The observed degradation effects were concentrated on absent objects. The cue’s effect differed between normalized and blurred inputs. Grounding removed one false positive via abstention, without improving the number correct. These observations support measuring selective answer behavior alongside error rates.
+The primary analysis contains 24 photo-level sampling units, with repeated measurements within each image. Image and scene screening reduces obvious dependence, but does not establish statistical independence. A single absent photo changes scheduled FP yield by 8.3 points. The exploratory intervals do not support significance or equivalence claims. One human annotator reviewed the originals, so inter-rater agreement is unmeasured. Object boundaries and visibility can remain ambiguous despite blinded review. License and visibility screening, targeted recognizable replacements, and artificial class balance constrain generalization. Model exposure to Commons originals is unknown. The findings describe one snapshot, one completion per photo-condition, fixed degradation strengths, and fixed prompt templates. The design does not test grounded prompts on normalized photos or misleading prompts on downsampled photos, and the outputs do not establish an internal reasoning mechanism.
+@h 15. Future work and conclusion
+A larger independently annotated cohort could compare scene types and degradation severities, incorporate repeated completions and additional model snapshots, and test fuller image-by-prompt designs. Register sampling and reporting rules before collection. In this exploratory cohort, loss of detail increased false claims of object presence. Grounding reduced false positives by one under misleading blur through abstention, leaving correct yield unchanged.
+@h 16. Reproducibility and contributions
+The local freeze pins image hashes, reviewed manifests, transform and prompt code, scoring rules, and Python 3.11.2, Pillow 12.2.0, and zlib 1.2.12. The accompanying sanitized aggregate tables and scripts reproduce the figures offline. Source originals, item-level records, credentials, and review exports remain private.
+Cinthia Terceros Perez made the experimental and sampling decisions, performed independent human image annotation and replacement review, implemented the review validator and pixel-contrast measure, configured the dedicated API project, and personally executed both live experiments. AI assistance supported implementation, data validation, offline analysis, manuscript drafting, and figure production. The author reviewed and approved the held-out analysis used to prepare these deliverables.
+@h References
+@ref [1] Li, Y., Du, Y., Zhou, K., Wang, J., Zhao, W. X., &amp; Wen, J.-R. (2023). Evaluating Object Hallucination in Large Vision-Language Models. <i>EMNLP</i>, 292–305. <a href="https://doi.org/10.18653/v1/2023.emnlp-main.20">doi:10.18653/v1/2023.emnlp-main.20</a>
+@ref [2] Cao, Q., Cheng, J., Liang, X., &amp; Lin, L. (2024). VisDiaHalBench: A Visual Dialogue Benchmark For Diagnosing Hallucination in Large Vision-Language Models. <i>ACL</i>, 12161–12176. <a href="https://doi.org/10.18653/v1/2024.acl-long.658">doi:10.18653/v1/2024.acl-long.658</a>
+@ref [3] Sun, X., Liang, J., Wang, Y., Zhang, H., &amp; Zhao, D. (2025). Understanding Visual Detail Hallucinations of Large Vision-Language Models. <i>IJCAI</i>, 1900–1908. <a href="https://doi.org/10.24963/ijcai.2025/212">doi:10.24963/ijcai.2025/212</a>
+@ref [4] Wikimedia Commons. <a href="https://commons.wikimedia.org/wiki/Commons:Reuse">Reusing content outside Wikimedia</a>. File-level provenance and licensing guidance.
+@ref [5] OpenAI. <a href="https://developers.openai.com/api/docs/models/gpt-5.4-mini">GPT-5.4 mini model documentation</a>. Snapshot and modality information.
